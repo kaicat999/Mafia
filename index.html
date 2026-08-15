@@ -136,7 +136,7 @@ h1 {
 
     </div>
 
-    <!-- ТАЙМЕР ДОКТОРА -->
+    <!-- ТАЙМЕР -->
     <div id="timer" class="hidden"></div>
 
     <!-- РЕЗУЛЬТАТ -->
@@ -155,7 +155,64 @@ let mafiaTarget = null;
 let doctorTarget = null;
 
 let doctorTimer;
+let mafiaSleepTimer;
+
 let seconds = 10;
+
+
+// ============================
+// ЗВУК
+// ============================
+
+function playSleepSound() {
+
+    const AudioContext =
+        window.AudioContext || window.webkitAudioContext;
+
+    if (!AudioContext) return;
+
+    const audioContext = new AudioContext();
+
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+
+    oscillator.type = "sine";
+
+    // Короткий приятный сигнал
+    oscillator.frequency.setValueAtTime(
+        700,
+        audioContext.currentTime
+    );
+
+    oscillator.frequency.exponentialRampToValueAtTime(
+        1000,
+        audioContext.currentTime + 0.15
+    );
+
+    gain.gain.setValueAtTime(
+        0.0001,
+        audioContext.currentTime
+    );
+
+    gain.gain.exponentialRampToValueAtTime(
+        0.3,
+        audioContext.currentTime + 0.02
+    );
+
+    gain.gain.exponentialRampToValueAtTime(
+        0.0001,
+        audioContext.currentTime + 0.3
+    );
+
+    oscillator.connect(gain);
+    gain.connect(audioContext.destination);
+
+    oscillator.start();
+
+    oscillator.stop(
+        audioContext.currentTime + 0.3
+    );
+}
 
 
 // ============================
@@ -166,20 +223,67 @@ function mafiaSelect(player) {
 
     mafiaTarget = player;
 
+    // Прячем кнопки мафии
     document.getElementById("mafiaScreen")
         .classList.add("hidden");
 
-    document.getElementById("doctorScreen")
-        .classList.remove("hidden");
-
     document.getElementById("title").textContent =
-        "💉 Доктор";
+        "😴 Мафия засыпает";
 
     document.getElementById("status").textContent =
-        "Доктор выбирает, кого вылечить";
+        "Мафия сделала выбор. Засыпает...";
 
-    // Запускаем 10 секунд
-    startDoctorTimer();
+    // Запускаем таймер 5 секунд
+    startMafiaSleepTimer();
+}
+
+
+// ============================
+// ТАЙМЕР МАФИИ — 5 СЕКУНД
+// ============================
+
+function startMafiaSleepTimer() {
+
+    let mafiaSeconds = 5;
+
+    const timer = document.getElementById("timer");
+
+    timer.classList.remove("hidden");
+
+    timer.textContent =
+        "😴 Засыпание: " + mafiaSeconds + " сек.";
+
+    mafiaSleepTimer = setInterval(function() {
+
+        mafiaSeconds--;
+
+        timer.textContent =
+            "😴 Засыпание: " + mafiaSeconds + " сек.";
+
+        if (mafiaSeconds <= 0) {
+
+            clearInterval(mafiaSleepTimer);
+
+            // Звуковой сигнал
+            playSleepSound();
+
+            timer.classList.add("hidden");
+
+            // Переходим к доктору
+            document.getElementById("doctorScreen")
+                .classList.remove("hidden");
+
+            document.getElementById("title").textContent =
+                "💉 Доктор";
+
+            document.getElementById("status").textContent =
+                "🔪 Мафия уснула. Доктор выбирает, кого вылечить";
+
+            // Запускаем таймер доктора
+            startDoctorTimer();
+        }
+
+    }, 1000);
 }
 
 
@@ -205,7 +309,6 @@ function startDoctorTimer() {
         timer.textContent =
             "⏱️ Осталось: " + seconds + " сек.";
 
-        // Время закончилось
         if (seconds <= 0) {
 
             clearInterval(doctorTimer);
@@ -280,7 +383,7 @@ function showResult() {
 
     }
 
-    // Доктор спас мафия-цель
+    // Доктор спас жертву
     else if (mafiaTarget === doctorTarget) {
 
         result.innerHTML = `
@@ -341,6 +444,7 @@ function showResult() {
 function restartGame() {
 
     clearInterval(doctorTimer);
+    clearInterval(mafiaSleepTimer);
 
     mafiaTarget = null;
     doctorTarget = null;
